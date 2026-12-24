@@ -330,10 +330,10 @@ export function Continuity({ navigate }: { navigate: (route: RouteName) => void 
           <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
             <ShieldAlert size={16} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: 1 }} />
             <div>
-              <strong style={{ color: 'var(--ink)' }}>Patient records are stored unencrypted on this device.</strong>
+              <strong style={{ color: 'var(--ink)' }}>Patient records are kept in memory only.</strong>
               <div className="tiny muted" style={{ marginTop: 2 }}>
-                A downtime log is a medical record. Encrypt it with a passphrase you control — no
-                account, no recovery, no cloud.
+                They are not saved to this device. Encrypt the log with a passphrase you control to
+                keep records across reloads — no account, no recovery, no cloud.
               </div>
             </div>
           </div>
@@ -777,7 +777,7 @@ export function Continuity({ navigate }: { navigate: (route: RouteName) => void 
         open={disableOpen}
         onClose={() => setDisableOpen(false)}
         kicker="Patient data"
-        title="Turn off encryption?"
+        title="Turn off encrypted storage?"
         footer={
           <>
             <Button variant="ghost" onClick={() => setDisableOpen(false)}>
@@ -791,7 +791,7 @@ export function Continuity({ navigate }: { navigate: (route: RouteName) => void 
                 setDisableOpen(false);
               }}
             >
-              Store unencrypted
+              Keep in memory only
             </Button>
           </>
         }
@@ -799,8 +799,8 @@ export function Continuity({ navigate }: { navigate: (route: RouteName) => void 
         <div className="banner warn">
           <ShieldAlert size={15} />
           <div>
-            This writes the patient log unencrypted into this browser. Anyone with access to this
-            device and its profile can read it. Keep it encrypted during an incident.
+            This removes the encrypted patient log from this browser. The records stay in memory
+            for this session only and will be cleared on reload.
           </div>
         </div>
       </Modal>
@@ -1514,7 +1514,8 @@ function ProtectModal({
         <div>
           <span className="banner-title">AES-256-GCM · PBKDF2-SHA-256 · 210,000 iterations</span>
           The key is derived from this passphrase and kept in memory only. Locking, closing the tab or
-          ten minutes idle destroys it.
+          ten minutes idle destroys it. Without encryption, records stay in memory only and clear on
+          reload.
         </div>
       </div>
       <div className="field-grid">

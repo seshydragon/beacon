@@ -164,6 +164,7 @@ function bootstrap(): Shape {
   let protectedByEnvelope = Boolean(core.phiProtected);
   let envelopeCount: number | null = null;
   let hasEnvelope = false;
+  let hadPlaintext = false;
   try {
     const rawPhi = localStorage.getItem(PHI_KEY);
     if (rawPhi) {
@@ -177,19 +178,31 @@ function bootstrap(): Shape {
         protectedByEnvelope = true;
         envelopeCount = typeof parsed.count === 'number' ? parsed.count : null;
       } else {
+        // Plaintext records from an older build are read into memory once and
+        // then purged. Unencrypted patient data is never written back.
         protectedByEnvelope = false;
         patients = Array.isArray(parsed.patients) ? parsed.patients : [];
+        hadPlaintext = patients.length > 0;
       }
     }
   } catch {
     patients = [];
+  }
+  if (hadPlaintext) {
+    try {
+      localStorage.removeItem(PHI_KEY);
+    } catch {
+      /* storage may be unavailable in private mode */
+    }
   }
 
   const app: AppState = { ...core, patients, phiProtected: protectedByEnvelope };
   return {
     app,
     phiLocked: protectedByEnvelope || (core.phiProtected && !hasEnvelope),
-    phiCount: envelopeCount ?? core.patientCount ?? patients.length,
+    phiCount:
+      envelopeCount ??
+      (protectedByEnvelope ? core.patientCount ?? patients.length : patients.length),
   };
 }
 
@@ -338,7 +351,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }),
             );
           } else {
-            localStorage.setItem(PHI_KEY, JSON.stringify({ protected: false, patients }));
+            // No passphrase, no disk copy. Unencrypted records live in memory
+            // for this tab and are cleared on reload.
+            localStorage.removeItem(PHI_KEY);
           }
         } catch {
           /* keep the in-memory record even if storage is unavailable */
@@ -970,13 +985,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             id: uid('log'),
             at: new Date().toISOString(),
             kind: 'security',
-            label: 'Patient log protection disabled. Records are now stored unencrypted on this device.',
+                          label: 'Patient log protection disabled. The encrypted copy was removed; records stay in memory only.',
           },
           ...prev.app.log,
         ].slice(0, 600) as AuditEvent[],
       },
     }));
-    pushToast('Encryption disabled — patient records are stored unencrypted.', 'warn');
+    pushToast('Encryption disabled — records stay in memory only and clear on reload.', 'warn');
   }, [pushToast]);
 
   const unlockPhi = useCallback<Store['unlockPhi']>(async (pin) => {

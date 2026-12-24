@@ -17,6 +17,7 @@ import {
 import type { RouteName } from '../lib/types';
 import { useClinic, type DefenseRing, type DefenseRun } from '../lib/clinic';
 import { useStore } from '../lib/store';
+import { ConnectorLogin } from '../components/ConnectorLogin';
 import { Button, Modal, PageHead, Pill, SectionTitle } from '../components/ui';
 import { formatDateTime, formatTime } from '../lib/utils';
 
@@ -172,7 +173,7 @@ function runLabel(run: DefenseRun | null): string {
 }
 
 export function Defense({ navigate }: { navigate: (route: RouteName) => void }) {
-  const { state, loading, error, pending, refresh, connect, setShield, defenseDrill, stopDefense, reset } =
+  const { state, auth, loading, error, pending, refresh, login, logout, connect, setShield, defenseDrill, stopDefense, reset } =
     useClinic();
   const { pushToast } = useStore();
   const [bypassOpen, setBypassOpen] = useState(false);
@@ -270,6 +271,35 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
     } catch {
       /* the hook exposes the error */
     }
+  }
+
+  if (auth === 'checking') {
+    return (
+      <>
+        <PageHead
+          kicker="Active defense"
+          title="Checking the shield."
+          sub="Beacon is reading the clinic connector and the state of all five rings."
+        />
+        <div className="card pad-lg sys-loading">
+          <Activity size={18} />
+          Contacting the clinic connector…
+        </div>
+      </>
+    );
+  }
+
+  if (auth === 'locked') {
+    return (
+      <ConnectorLogin
+        kicker="Active defense"
+        title="Connect to the shield."
+        sub="The defense engine sits behind the same admin passcode as the clinic connector."
+        error={error}
+        pending={pending === 'login'}
+        onSubmit={login}
+      />
+    );
   }
 
   if (loading && !state) {
@@ -385,6 +415,9 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
           <>
             <Button variant="ghost" size="sm" icon={RefreshCw} onClick={() => void refresh()}>
               Refresh
+            </Button>
+            <Button variant="ghost" size="sm" icon={Lock} onClick={() => void logout()}>
+              Sign out
             </Button>
             {running ? (
               <Button variant="danger" icon={X} onClick={() => void handleStop()}>

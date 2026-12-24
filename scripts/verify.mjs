@@ -2,8 +2,45 @@ import { chromium } from 'playwright';
 
 const BASE = 'http://127.0.0.1:3000';
 const PROD = 'http://127.0.0.1:4173';
+const ADMIN_PASSCODE = process.env.BEACON_ADMIN_PASSCODE || '';
 const errors = [];
 const results = [];
+let adminCookie = '';
+
+async function requireAdminCookie() {
+  if (adminCookie) return;
+  if (!ADMIN_PASSCODE) {
+    throw new Error('Set BEACON_ADMIN_PASSCODE to the connector passcode before running this QA script.');
+  }
+  const response = await fetch(BASE + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: BASE },
+    body: JSON.stringify({ passcode: ADMIN_PASSCODE }),
+  });
+  if (!response.ok) throw new Error(`Connector sign-in failed (${response.status}).`);
+  const setCookie = response.headers.getSetCookie?.()[0] || response.headers.get('set-cookie') || '';
+  adminCookie = setCookie.split(';')[0];
+}
+
+async function api(path, init = {}) {
+  await requireAdminCookie();
+  const method = (init.method || 'GET').toUpperCase();
+  const headers = { origin: BASE, ...(init.headers || {}) };
+  if (method !== 'GET' && method !== 'HEAD') headers['content-type'] = 'application/json';
+  if (adminCookie) headers.cookie = adminCookie;
+  return fetch(BASE + path, { ...init, headers });
+}
+
+async function signInClinic(page) {
+  if (!ADMIN_PASSCODE) {
+    throw new Error('Set BEACON_ADMIN_PASSCODE to the connector passcode before running this QA script.');
+  }
+  const field = page.getByLabel('Admin passcode');
+  if (await field.count()) {
+    await field.fill(ADMIN_PASSCODE);
+    await page.getByRole('button', { name: 'Unlock connector' }).click();
+  }
+}
 
 function pass(label) {
   results.push({ label, ok: true });
@@ -347,10 +384,7 @@ try {
   });
 
   await step('Clinic link: connect, arm and automatically contain', async () => {
-    await fetch(BASE + '/api/incident/reset', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-    });
+    await api('/api/incident/reset', { method: 'POST', body: '{}' });
     const clinicContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const clinicPage = await clinicContext.newPage();
     clinicPage.on('pageerror', (error) => errors.push(`clinic pageerror: ${error.message}`));
@@ -358,6 +392,8 @@ try {
       if (message.type() === 'error') errors.push(`clinic console: ${message.text()}`);
     });
     await clinicPage.goto(BASE + '/clinic', { waitUntil: 'networkidle' });
+    await signInClinic(clinicPage);
+    await clinicPage.locator('.sys-autopilot, .sys-connect').first().waitFor({ timeout: 10000 });
 
     if (await clinicPage.getByRole('button', { name: 'Connect demo clinic' }).count()) {
       await clinicPage.getByRole('button', { name: 'Connect demo clinic' }).click();
@@ -399,11 +435,8 @@ try {
     if (!handedOff.incident.first.backups) throw new Error('handoff did not record backup protection');
     await clinicContext.close();
 
-    await fetch(BASE + '/api/incident/reset', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-    });
-    const clinicState = await (await fetch(BASE + '/api/clinic')).json();
+    await api('/api/incident/reset', { method: 'POST', body: '{}' });
+    const clinicState = await (await api('/api/clinic')).json();
     if (clinicState.autopilot.armed || clinicState.incident) throw new Error('clinic reset left armed state');
   });
 
@@ -411,13 +444,15 @@ try {
     const mobile = await context.newPage();
     await mobile.setViewportSize({ width: 390, height: 844 });
     await mobile.goto(BASE + '/clinic', { waitUntil: 'networkidle' });
+    await signInClinic(mobile);
+    await mobile.waitForTimeout(400);
     const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 2) throw new Error(`clinic overflow ${overflow}px`);
     await mobile.close();
   });
 
   await step('Defense: the assault is repelled by five rings', async () => {
-    await fetch(BASE + '/api/incident/reset', { method: 'POST' });
+    await api('/api/incident/reset', { method: 'POST', body: '{}' });
     const defenseContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const defensePage = await defenseContext.newPage();
     defensePage.on('pageerror', (error) => errors.push(`defense pageerror: ${error.message}`));
@@ -425,9 +460,10 @@ try {
       if (message.type() === 'error') errors.push(`defense console: ${message.text()}`);
     });
     await defensePage.goto(BASE + '/defense', { waitUntil: 'networkidle' });
+    await signInClinic(defensePage);
     await defensePage.locator('.def-hero-stats').waitFor({ timeout: 10000 });
 
-    let clinic = await (await fetch(BASE + '/api/clinic')).json();
+    let clinic = await (await api('/api/clinic')).json();
     if (clinic.defense.shield !== 'raised') throw new Error('shield was not raised on connect');
     if (clinic.defense.run !== null) throw new Error('reset left a defense run behind');
 
@@ -445,7 +481,7 @@ try {
       .innerText();
     if (Number(blockedText.replace(/[^0-9]/g, '')) < 442) throw new Error('blocked count did not accumulate');
 
-    clinic = await (await fetch(BASE + '/api/clinic')).json();
+    clinic = await (await api('/api/clinic')).json();
     if (clinic.defense.run.status !== 'repelled') throw new Error('assault was not repelled');
     if (!clinic.defense.rings.every((ring) => ring.state === 'holding')) throw new Error('a ring did not hold');
     const clinicalAction = clinic.defense.run.actions.find((action) => action.ring === 'clinical');
@@ -454,7 +490,7 @@ try {
   });
 
   await step('Defense: a bypass seals the clinic and restores the snapshot', async () => {
-    await fetch(BASE + '/api/incident/reset', { method: 'POST' });
+    await api('/api/incident/reset', { method: 'POST', body: '{}' });
     const defenseContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     const defensePage = await defenseContext.newPage();
     defensePage.on('pageerror', (error) => errors.push(`defense pageerror: ${error.message}`));
@@ -462,6 +498,7 @@ try {
       if (message.type() === 'error') errors.push(`defense console: ${message.text()}`);
     });
     await defensePage.goto(BASE + '/defense', { waitUntil: 'networkidle' });
+    await signInClinic(defensePage);
     await defensePage.locator('.def-hero-stats').waitFor({ timeout: 10000 });
 
     await defensePage.getByRole('button', { name: 'Test a bypass' }).first().click();
@@ -475,7 +512,7 @@ try {
     const doneSteps = await defensePage.locator('.def-step.done').count();
     if (doneSteps !== 6) throw new Error(`sanctuary steps completed: ${doneSteps}/6`);
 
-    const clinic = await (await fetch(BASE + '/api/clinic')).json();
+    const clinic = await (await api('/api/clinic')).json();
     if (clinic.defense.run.status !== 'restored') throw new Error('bypass did not restore the clinic');
     if (clinic.defense.sanctuary.status !== 'verified') throw new Error('sanctuary was not verified');
     if (clinic.defense.stats.restores !== 1) throw new Error('restore was not counted');
@@ -498,11 +535,8 @@ try {
     if (overflow > 2) throw new Error(`defense overflow ${overflow}px`);
     await defenseContext.close();
 
-    await fetch(BASE + '/api/incident/reset', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-    });
-    const reset = await (await fetch(BASE + '/api/clinic')).json();
+    await api('/api/incident/reset', { method: 'POST', body: '{}' });
+    const reset = await (await api('/api/clinic')).json();
     if (reset.defense.run !== null) throw new Error('reset left a defense run behind');
     if (reset.defense.shield !== 'raised') throw new Error('reset lowered the shield');
     if (!reset.clinic.connected) throw new Error('reset disconnected the clinic');

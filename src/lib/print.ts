@@ -38,11 +38,12 @@ const PRINT_CSS = `
 `;
 
 function shell(title: string, body: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>
+  const safeTitle = htmlEscape(title);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${safeTitle}</title>
   <style>${PRINT_CSS}</style></head><body>
     <div class="brandbar">
       <div class="brand">Beacon · downtime record<small>Generated locally on ${formatDateLong(new Date())} · verify before filing</small></div>
-      <div class="stamp">No network required<br>${title}</div>
+      <div class="stamp">No network required<br>${safeTitle}</div>
     </div>
     ${body}
     <div class="footer"><span>Beacon — clinic ransomware response. Draft document.</span><span>Page 1</span></div>
@@ -59,6 +60,12 @@ function printWithIframe(html: string): void {
   iframe.style.height = '0';
   iframe.style.border = '0';
   iframe.setAttribute('aria-hidden', 'true');
+  iframe.setAttribute('title', 'Print document');
+  iframe.setAttribute('referrerpolicy', 'no-referrer');
+  // The print document needs same-origin access for document.write and
+  // allow-modals for the print dialog. Scripts stay disabled, so HTML that
+  // reaches the builder by mistake still cannot run.
+  iframe.setAttribute('sandbox', 'allow-same-origin allow-modals');
   document.body.appendChild(iframe);
   const win = iframe.contentWindow;
   if (!win) {
@@ -86,7 +93,7 @@ export function printTextDocument(title: string, text: string, subtitle?: string
   printWithIframe(
     shell(
       title,
-      `${subtitle ? `<p class="sub">${subtitle}</p>` : ''}<div class="letter-text">${escaped}</div>`,
+      `${subtitle ? `<p class="sub">${htmlEscape(subtitle)}</p>` : ''}<div class="letter-text">${escaped}</div>`,
     ),
   );
 }
@@ -100,5 +107,6 @@ export function htmlEscape(value: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

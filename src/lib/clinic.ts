@@ -157,9 +157,21 @@ export type ClinicState = {
   serverTime: string;
 };
 
+export type ConnectorAuthState = 'checking' | 'locked' | 'open';
+
+class ClinicRequestError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
+    credentials: 'same-origin',
     headers: {
       'content-type': 'application/json',
       ...(init?.headers || {}),
@@ -168,13 +180,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const payload = (await response.json().catch(() => null)) as { error?: string } | null;
   if (!response.ok) {
-    throw new Error(payload?.error || `Clinic link returned ${response.status}.`);
+    throw new ClinicRequestError(
+      payload?.error || `Clinic link returned ${response.status}.`,
+      response.status,
+    );
   }
   return payload as T;
 }
 
 export function useClinic() {
   const [state, setState] = useState<ClinicState | null>(null);
+  const [auth, setAuth] = useState<ConnectorAuthState>('checking');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -195,6 +211,12 @@ export function useClinic() {
       setError(null);
     } catch (cause) {
       if (!mounted.current) return;
+      if (cause instanceof ClinicRequestError && cause.status === 401) {
+        setAuth('locked');
+        setState(null);
+        setError(null);
+        return;
+      }
       setError(
         cause instanceof Error
           ? cause.message
@@ -205,13 +227,85 @@ export function useClinic() {
     }
   }, []);
 
+  const checkSession = useCallback(async () => {
+    try {
+      const session = await request<{ authenticated: boolean }>('/api/auth/session');
+      if (!mounted.current) return;
+      if (session.authenticated) {
+        setAuth('open');
+        setLoading(true);
+      } else {
+        setAuth('locked');
+        setLoading(false);
+      }
+    } catch (cause) {
+      if (!mounted.current) return;
+      // A missing connector is not a locked connector. Let the pages show the
+      // offline notice so the rest of the console keeps working.
+      setAuth('open');
+      setState(null);
+      setLoading(false);
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'The clinic connector is not reachable. Start it with npm run dev.',
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    void checkSession();
+  }, [checkSession]);
+
   const active = Boolean(state?.autopilot.running || state?.defense?.run?.status === 'running');
 
   useEffect(() => {
+    if (auth !== 'open') return undefined;
     void load();
     const interval = window.setInterval(() => void load(), active ? 600 : 4000);
     return () => window.clearInterval(interval);
-  }, [load, active]);
+  }, [auth, load, active]);
+
+  const login = useCallback(async (passcode: string) => {
+    setPending('login');
+    setError(null);
+    try {
+      await request<{ authenticated: boolean }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ passcode }),
+      });
+      if (!mounted.current) return;
+      setAuth('open');
+      setState(null);
+      setLoading(true);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'Could not unlock the connector.';
+      if (mounted.current) setError(message);
+      throw cause;
+    } finally {
+      if (mounted.current) setPending(null);
+    }
+  }, []);
+
+  const logout = useCallback(async () => {
+    setPending('logout');
+    try {
+      await request<{ authenticated: boolean }>('/api/auth/logout', {
+        method: 'POST',
+        body: '{}',
+      });
+    } catch {
+      /* the connector may already have dropped the session */
+    } finally {
+      if (mounted.current) {
+        setAuth('locked');
+        setState(null);
+        setError(null);
+        setPending(null);
+        setLoading(false);
+      }
+    }
+  }, []);
 
   const mutate = useCallback(
     async (key: string, path: string, body?: Record<string, unknown>) => {
@@ -225,8 +319,16 @@ export function useClinic() {
         if (mounted.current) setState(next);
         return next;
       } catch (cause) {
-        const message = cause instanceof Error ? cause.message : 'The clinic link rejected that action.';
-        if (mounted.current) setError(message);
+        if (mounted.current) {
+          if (cause instanceof ClinicRequestError && cause.status === 401) {
+            setAuth('locked');
+            setState(null);
+            setError('Clinic session expired. Enter the passcode again.');
+          } else {
+            const message = cause instanceof Error ? cause.message : 'The clinic link rejected that action.';
+            setError(message);
+          }
+        }
         throw cause;
       } finally {
         if (mounted.current) setPending(null);
@@ -237,10 +339,13 @@ export function useClinic() {
 
   return {
     state,
+    auth,
     loading,
     error,
     pending,
     refresh: load,
+    login,
+    logout,
     connect: () => mutate('connect', '/api/clinic/connect-demo'),
     disconnect: () => mutate('disconnect', '/api/clinic/disconnect'),
     arm: (operator: string) =>

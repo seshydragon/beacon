@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { createClinicServer } from './server.mjs';
 import { ClinicService } from './clinic.mjs';
 import { Vault } from './vault.mjs';
+import { ConnectorAuth } from './auth.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'beacon-test-'));
@@ -131,74 +133,182 @@ test('active defence repels an assault and restores the clinic after a bypass', 
   );
 });
 
-test('HTTP connector exposes the full demo flow without leaking credentials', async () => {
+function rawRequest({ port, method = 'GET', requestPath = '/', headers = {}, body }) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: '127.0.0.1', port, method, path: requestPath, headers },
+      (res) => {
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          data += chunk;
+        });
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: data }));
+      },
+    );
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+test('connector auth generates a one-time passcode and stores only a scrypt hash', () => {
   const dir = tempDir();
+  const auth = new ConnectorAuth({ dataDir: dir });
+  assert.match(auth.bootstrapPasscode, /^[A-Z2-9]{5}(-[A-Z2-9]{5}){3}$/);
+  const stored = fs.readFileSync(path.join(dir, 'auth.json'), 'utf8');
+  assert.equal(stored.includes(auth.bootstrapPasscode), false);
+  assert.match(stored, /"algorithm": "scrypt"/);
+  assert.equal(fs.statSync(path.join(dir, 'auth.json')).mode & 0o777, 0o600);
+
+  const session = auth.login(auth.bootstrapPasscode);
+  assert.equal(auth.validate(session.token), true);
+  auth.logout(session.token);
+  assert.equal(auth.validate(session.token), false);
+
+  const reopened = new ConnectorAuth({ dataDir: dir });
+  assert.equal(reopened.bootstrapPasscode, null);
+  assert.equal(reopened.verifyPasscode(auth.bootstrapPasscode).ok, true);
+});
+
+test('connector auth locks after repeated failed attempts and expires sessions', async () => {
+  const dir = tempDir();
+  const passcode = 'auth-test-passcode-2026';
+  const auth = new ConnectorAuth({ dataDir: dir, adminPasscode: passcode, sessionTtlMs: 25, idleTtlMs: 25 });
+  assert.throws(() => new ConnectorAuth({ dataDir: tempDir(), adminPasscode: 'too-short' }), /at least 12/);
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    assert.equal(auth.verifyPasscode('wrong-passcode-000').ok, false);
+  }
+  const fifth = auth.verifyPasscode('wrong-passcode-000');
+  assert.equal(fifth.ok, false);
+  assert.ok(fifth.retryAfter > 0);
+  let lockedError;
+  try {
+    auth.login(passcode);
+  } catch (error) {
+    lockedError = error;
+  }
+  assert.equal(lockedError?.status, 429);
+
+  const fresh = new ConnectorAuth({ dataDir: tempDir(), adminPasscode: passcode, sessionTtlMs: 25, idleTtlMs: 25 });
+  const session = fresh.login(passcode);
+  assert.equal(fresh.validate(session.token), true);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  assert.equal(fresh.validate(session.token), false);
+});
+
+test('HTTP connector requires sign-in and validates Host and Origin', async () => {
+  const dir = tempDir();
+  const passcode = 'http-test-passcode-2026';
   const { server } = createClinicServer({
     dataDir: dir,
     delayMs: 4,
     distDir: path.join(dir, 'no-dist'),
+    adminPasscode: passcode,
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const base = `http://127.0.0.1:${port}`;
+  const post = (requestPath, body, cookie, headers = {}) =>
+    fetch(`${base}${requestPath}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: base,
+        ...(cookie ? { cookie } : {}),
+        ...headers,
+      },
+      body: JSON.stringify(body ?? {}),
+    });
   try {
     const health = await fetch(`${base}/api/health`);
     assert.equal(health.status, 200);
-    assert.equal((await health.json()).connectors, 6);
+    const healthPayload = await health.json();
+    assert.equal(healthPayload.connectors, 6);
+    assert.equal(healthPayload.authRequired, true);
+    const csp = health.headers.get('content-security-policy') || '';
+    assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(health.headers.get('x-frame-options'), 'DENY');
+    assert.equal(health.headers.get('referrer-policy'), 'no-referrer');
 
-    const unauth = await fetch(`${base}/api/clinic`);
-    assert.equal(unauth.status, 200);
-    assert.equal(JSON.stringify(await unauth.json()).includes('not-a-real-secret'), false);
+    // DNS-rebinding style Host headers are rejected before any route runs.
+    const badHost = await rawRequest({ port, requestPath: '/api/health', headers: { Host: 'evil.example' } });
+    assert.equal(badHost.status, 403);
+    assert.match(badHost.body, /Host not allowed/);
 
-    assert.equal(
-      (
-        await fetch(`${base}/api/clinic/connect-demo`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-        })
-      ).status,
-      200,
+    assert.equal((await fetch(`${base}/api/clinic`)).status, 401);
+    assert.equal((await post('/api/clinic/connect-demo', {}, null)).status, 401);
+    assert.deepEqual(await (await fetch(`${base}/api/auth/session`)).json(), { authenticated: false });
+
+    const crossSite = await post('/api/auth/login', { passcode }, null, { origin: 'https://evil.example' });
+    assert.equal(crossSite.status, 403);
+    const noOrigin = await fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passcode }),
+    });
+    assert.equal(noOrigin.status, 403);
+
+    const wrong = await post('/api/auth/login', { passcode: 'wrong-passcode-000' });
+    assert.equal(wrong.status, 401);
+    assert.match((await wrong.json()).error, /Incorrect passcode/);
+
+    const login = await post('/api/auth/login', { passcode });
+    assert.equal(login.status, 200);
+    assert.equal((await login.json()).authenticated, true);
+    const setCookie = login.headers.getSetCookie?.()[0] || login.headers.get('set-cookie') || '';
+    assert.match(setCookie, /HttpOnly/);
+    assert.match(setCookie, /SameSite=Strict/);
+    assert.match(setCookie, /Path=\/api/);
+    const cookie = setCookie.split(';')[0];
+    assert.match(cookie, /^beacon_admin=/);
+    assert.deepEqual(
+      await (await fetch(`${base}/api/auth/session`, { headers: { cookie } })).json(),
+      { authenticated: true },
     );
+
+    const stateResponse = await fetch(`${base}/api/clinic`, { headers: { cookie } });
+    assert.equal(stateResponse.status, 200);
+    const initial = await stateResponse.json();
+    assert.equal(JSON.stringify(initial).includes('not-a-real-secret'), false);
+
+    const badOrigin = await post('/api/clinic/connect-demo', {}, cookie, { origin: 'https://evil.example' });
+    assert.equal(badOrigin.status, 403);
+    const badSite = await fetch(`${base}/api/clinic`, {
+      headers: { cookie, 'sec-fetch-site': 'cross-site' },
+    });
+    assert.equal(badSite.status, 403);
+
+    assert.equal((await post('/api/clinic/connect-demo', {}, cookie)).status, 200);
 
     const formPost = await fetch(`${base}/api/clinic/connect-demo`, {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie },
     });
     assert.equal(formPost.status, 415);
 
-    const badArm = await fetch(`${base}/api/autopilot/arm`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ confirm: 'no' }),
-    });
+    const badArm = await post('/api/autopilot/arm', { confirm: 'no' }, cookie);
     assert.equal(badArm.status, 400);
-
-    const arm = await fetch(`${base}/api/autopilot/arm`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ confirm: 'ARM', operator: 'HTTP test' }),
-    });
+    const arm = await post('/api/autopilot/arm', { confirm: 'ARM', operator: 'HTTP test' }, cookie);
     assert.equal(arm.status, 200);
 
-    assert.equal(
-      (
-        await fetch(`${base}/api/incident/simulate`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-        })
-      ).status,
-      202,
-    );
+    assert.equal((await post('/api/incident/simulate', {}, cookie)).status, 202);
     await waitFor(() => {
       return fs.readFileSync(path.join(dir, 'clinic.json'), 'utf8').includes('"status": "contained"');
     });
 
-    const final = await (await fetch(`${base}/api/clinic`)).json();
+    const final = await (await fetch(`${base}/api/clinic`, { headers: { cookie } })).json();
     assert.equal(final.incident.status, 'contained');
     assert.equal(final.incident.metrics.lifeSafetyHolds, 2);
     assert.equal(JSON.stringify(final).includes('clientSecret'), false);
     assert.equal(JSON.stringify(final).includes('"data"'), false);
-    assert.equal((await fetch(`${base}/api/nope`)).status, 404);
+    assert.equal((await fetch(`${base}/api/nope`, { headers: { cookie } })).status, 404);
+
+    assert.equal((await post('/api/auth/logout', {}, cookie)).status, 200);
+    assert.equal((await fetch(`${base}/api/clinic`, { headers: { cookie } })).status, 401);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     server.closeAllConnections?.();

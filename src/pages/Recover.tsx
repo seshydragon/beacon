@@ -19,7 +19,7 @@ import type { RouteName } from '../lib/types';
 import { useStore } from '../lib/store';
 import { recoveryStats } from '../lib/derive';
 import { formatDateTime, formatTime } from '../lib/utils';
-import { printHtmlDocument } from '../lib/print';
+import { htmlEscape, printHtmlDocument } from '../lib/print';
 import { Button, CheckRow, Field, PageHead, Pill, Progress, Ring, SectionTitle } from '../components/ui';
 
 type RecoveryPhase = {
@@ -244,7 +244,7 @@ export function Recover({ navigate }: { navigate: (route: RouteName) => void }) 
   function printChecklist() {
     try {
       const html = `<h1>Recovery &amp; restoration checklist</h1>
-      <p class="sub">${app.entity.name} · detected ${formatDateTime(incident.detectedAt)} · printed ${formatDateTime(new Date().toISOString())}</p>
+      <p class="sub">${htmlEscape(app.entity.name)} · detected ${formatDateTime(incident.detectedAt)} · printed ${formatDateTime(new Date().toISOString())}</p>
       ${PHASES.map(
         (phase) => `<h2>${phase.number} · ${phase.title} — ${phase.window}</h2>
         <table><tr><th style="width:8%">Done</th><th>Control</th><th style="width:25%">Owner / date</th></tr>

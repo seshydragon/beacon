@@ -16,7 +16,7 @@ import { useStore } from '../lib/store';
 import { READINESS, READINESS_GROUPS } from '../lib/data';
 import { readinessGrade, readinessStats, topGaps } from '../lib/derive';
 import { downloadFile } from '../lib/utils';
-import { printHtmlDocument } from '../lib/print';
+import { htmlEscape, printHtmlDocument } from '../lib/print';
 import { allBlankForms } from '../lib/forms';
 import {
   Button,
@@ -63,7 +63,7 @@ export function Readiness({ navigate }: { navigate: (route: RouteName) => void }
       }).join('');
       printHtmlDocument(
         'Readiness report',
-        `<h1>${app.entity.name} — readiness baseline</h1>
+        `<h1>${htmlEscape(app.entity.name)} — readiness baseline</h1>
         <p class="sub">Assessed ${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })} · weighted score ${Math.round(stats.percent * 100)}% (${stats.earned}/${stats.total} points) · ${stats.met}/${stats.count} controls met</p>
         <div class="banner"><strong>Grade: ${grade.label}.</strong> A “yes” means the control is true today and verified — not planned.</div>
         ${rows}

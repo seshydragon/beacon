@@ -28,6 +28,7 @@ import {
 import type { RouteName } from '../lib/types';
 import { useClinic, type ClinicSystem } from '../lib/clinic';
 import { useStore } from '../lib/store';
+import { ConnectorLogin } from '../components/ConnectorLogin';
 import {
   Button,
   CheckRow,
@@ -114,10 +115,13 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
   const { app, pushToast, declareIncident, updateIncident, addLog } = useStore();
   const {
     state,
+    auth,
     loading,
     error,
     pending,
     refresh,
+    login,
+    logout,
     connect,
     disconnect,
     arm,
@@ -259,6 +263,35 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
     navigate('command');
   }
 
+  if (auth === 'checking') {
+    return (
+      <>
+        <PageHead
+          kicker="Clinic link"
+          title="Checking connector access."
+          sub="Beacon is checking whether this browser holds an admin session for the connector."
+        />
+        <div className="card pad-lg sys-loading">
+          <Activity size={18} />
+          Contacting the clinic connector…
+        </div>
+      </>
+    );
+  }
+
+  if (auth === 'locked') {
+    return (
+      <ConnectorLogin
+        kicker="Clinic link"
+        title="Connector locked."
+        sub="The connector needs the admin passcode before it will show clinic systems or accept containment actions."
+        error={error}
+        pending={pending === 'login'}
+        onSubmit={login}
+      />
+    );
+  }
+
   if (loading && !state) {
     return (
       <>
@@ -355,6 +388,9 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
             </Button>
             <Button variant="ghost" size="sm" icon={RefreshCw} onClick={() => void refresh()}>
               Refresh
+            </Button>
+            <Button variant="ghost" size="sm" icon={Lock} onClick={() => void logout()}>
+              Sign out
             </Button>
             {connected && (
               <Button

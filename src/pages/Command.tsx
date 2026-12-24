@@ -289,8 +289,8 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
               <div>
                 <span className="banner-title">Patient data stays local</span>
                 The offline console has no account and no analytics. The optional clinic connector
-                never receives patient records. The patient log can be encrypted with a passphrase
-                you control.
+                never receives patient records. Patient records stay in memory only unless you
+                encrypt the log with a passphrase you control.
               </div>
             </div>
           </aside>
@@ -568,7 +568,7 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
             <small>{meds > 0 ? `${meds} meds` : 'paper record'}</small>
           </div>
           <div className="sc-sub">
-            {app.phiProtected ? 'encrypted at rest' : 'unencrypted on this device'}
+            {app.phiProtected ? 'encrypted at rest' : 'memory only · not saved'}
           </div>
         </div>
         <div className="stat-card danger">
@@ -668,7 +668,7 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
                   </div>
                   <h4>Run the downtime record</h4>
                   <span className="mt-meta">
-                    {app.phiProtected ? 'Encrypted · auto-lock on' : 'Protection off · review now'}
+                    {app.phiProtected ? 'Encrypted · auto-lock on' : 'Memory only · encrypt to keep'}
                   </span>
                   <span className="mt-meta">Intake · MAR · vitals · handoff</span>
                 </button>

@@ -4,7 +4,7 @@
 
 When ransomware locks the front desk, the people in the building are not incident responders. They are receptionists, medical assistants and a practice manager trying to keep patients safe. Beacon turns that first hour into a guided response: pull the right cable, start a paper record that holds up clinically, and start the federal notification clock before anyone has to Google “HIPAA breach” on a phone.
 
-The emergency console has no account, no analytics and no server dependency. It is precached by a service worker and keeps working with Wi-Fi off. An optional **clinic connector** runs separately, holds encrypted provider credentials and can contain a ransomware event automatically; the console still opens if that connector is down.
+The emergency console has no account, no analytics and no server dependency. It is precached by a service worker and keeps working with Wi-Fi off. An optional **clinic connector** runs separately, holds encrypted provider credentials and can contain a ransomware event automatically after an admin unlocks it with a passcode; the console still opens if that connector is down.
 
 ---
 
@@ -64,6 +64,15 @@ npm ci
 npm run dev       # Vite on :3000 + clinic connector on :8787
 ```
 
+On first run the connector creates an admin passcode and prints it once in the terminal:
+
+```text
+[beacon] first-run admin passcode (shown once, save it now):
+[beacon]   XXXXX-XXXXX-XXXXX-XXXXX
+```
+
+Enter it on the **Clinic** or **Defense** page. Set `BEACON_ADMIN_PASSCODE` (12+ characters) to choose the passcode yourself. The connector stores only a scrypt hash in `.data/auth.json`. If you lose a generated passcode, set the environment variable or delete `.data/auth.json` and restart.
+
 The dev launcher starts both processes. To run them separately:
 
 ```bash
@@ -88,11 +97,12 @@ The app uses the History API. Configure the host to rewrite unknown paths to `/i
 
 The connector is a Node.js process (`server/index.mjs`) and cannot be deployed to a static host. It binds to `127.0.0.1:8787` by default. For a hosted deployment:
 
-1. Set `HOST` and `PORT`, put the process behind authenticated TLS, and ensure only your reverse proxy can reach it. This build does **not** include user authentication; do not expose it directly to the internet.
-2. Persist `BEACON_DATA_DIR` on an encrypted volume. It contains clinic state and the sealed credential records.
-3. Provide `BEACON_VAULT_KEY` from the host's secret store as 32 base64-encoded bytes. If omitted, the connector creates `.data/vault.key` on first run.
-4. Do not commit `.data/`, `.env` or the vault key.
-5. A live tenant still needs provider app registrations and credentials. The current demo tenant does not contact a real clinic.
+1. Set `HOST` and `PORT`, put the process behind HTTPS, and ensure only your reverse proxy can reach it. The connector requires an admin passcode and validates `Host` and `Origin` on every request. Add the public hostname to `BEACON_ALLOWED_HOSTS` and, when the browser origin differs from the API host, add its exact origin to `BEACON_ALLOWED_ORIGINS`.
+2. Set `BEACON_ADMIN_PASSCODE` from the host's secret store (12+ characters). If it is unset, a random passcode is printed once on first start and stored only as a scrypt hash in `BEACON_DATA_DIR/auth.json`. Sessions last 8 hours, lock after 30 minutes idle and are held in an `HttpOnly; SameSite=Strict` cookie. Five failed logins trigger a five-minute lockout.
+3. Persist `BEACON_DATA_DIR` on an encrypted volume. It contains clinic state, the sealed credential records and the passcode hash.
+4. Provide `BEACON_VAULT_KEY` from the host's secret store as 32 base64-encoded bytes. If omitted, the connector creates `.data/vault.key` on first run.
+5. Do not commit `.data/`, `.env` or the vault key.
+6. A live tenant still needs provider app registrations and credentials. The current demo tenant does not contact a real clinic.
 
 ---
 
@@ -106,26 +116,31 @@ The connector is a Node.js process (`server/index.mjs`) and cannot be deployed t
 - **Web Crypto** — AES-256-GCM with PBKDF2-SHA-256 key derivation (`210,000` iterations for the at-rest log, `80,000` for a short-lived QR transfer).
 - **Service worker** generated after the Vite build. Every emitted asset is precached; `/api/` is deliberately network-only; navigation is network-first with a cached shell fallback; assets are cache-first with `ignoreVary` (Vite marks module assets `Vary: Origin`, which otherwise breaks offline boot).
 - **QR relay** — `qrcode` renders the frames; `jsQR` analyzes camera frames entirely in memory.
-- **Print** — isolated iframe with Letter-size CSS, so no network printer or PDF service is required.
+- **Print** — escaped fields and a sandboxed iframe (`allow-same-origin allow-modals`, no scripts) with Letter-size CSS, so no network printer or PDF service is required.
+- **Content Security Policy** — strict same-origin policy in the connector's HTTP headers and the built `index.html`. Third-party scripts, frames and connections are blocked.
+- **Connector access** — admin passcode (scrypt hash, 12+ characters), `HttpOnly; SameSite=Strict` session cookie, 8-hour session with a 30-minute idle lock, rate-limited login, Host allowlist and Origin checks on every API request. Cross-site and DNS-rebinding requests are rejected before any route runs.
 
 ### Data at rest
 
 | Key | Contents |
 | --- | --- |
 | `beacon.core.v1` | Incident, entity, notice, readiness, roster, call tree, call log and audit log (no patient records). |
-| `beacon.phi.v1` | Patient records, either plaintext or an encrypted envelope. |
+| `beacon.phi.v1` | Encrypted envelope for patient records, written only after the operator sets a passphrase. Plaintext patient records are never saved. |
 | `.data/clinic.json` | Server-side demo connector state, findings and audit feed. No patient records. |
 | `.data/secrets.enc.json` | Connector credentials, AES-256-GCM sealed. The key is in the host secret store or `.data/vault.key`. |
+| `.data/auth.json` | scrypt hash of the connector admin passcode. The passcode itself is never stored. |
 
 The encrypted envelope is treated as the source of truth. If the app is closed immediately after encryption is enabled, the next boot still comes up locked even if the small state flag did not flush. A non-sensitive record count travels beside the envelope so the lock screen can show how many records are sealed. The audit log deliberately records actions and timestamps, not patient names, MRNs or medication details.
 
-Encryption is optional. The patient log is a medical record, so the UI warns clearly when it is stored unencrypted and offers a passphrase setup. **There is no recovery phrase.** A forgotten passphrase means the local records are unrecoverable; the app says so before enabling it.
+Unencrypted patient records stay in memory for the current tab only and are cleared on reload. Plaintext records left by older builds are read into memory once and then purged from storage. To keep records across reloads, the operator must set a passphrase and encrypt the log. **There is no recovery phrase.** A forgotten passphrase means the local records are unrecoverable; the app says so before enabling it.
 
 ### What this does and does not protect
 
-- Protects the downtime log at rest against casual access to the browser profile, and after the 10-minute idle auto-lock.
+- Unencrypted patient records are never written to storage. Encrypted records are protected with AES-256-GCM, and the key is destroyed after the 10-minute idle auto-lock.
+- The connector passcode, session cookie, Host check and Origin check protect the API from other web pages, cross-site requests and DNS-rebinding pages while the connector runs.
 - Does **not** protect against a compromised operating system, a keylogger or malware running as the same user.
 - `localStorage` is origin-scoped and can be cleared by the browser or the user. There is no cloud backup. Print or export what matters.
+- No independent penetration test has been completed. Before live patient use, have the clinic's security reviewer test the deployment and add HTTPS at the reverse proxy.
 - The QR relay is deliberately line-of-sight. Anyone who can see both screens can capture the frames; the 6-digit code and short transfer window protect the contents, not the fact that a transfer occurred.
 - The air-gap relay caps a transfer at 60 frames and tells the user to use a file export for larger logs.
 - The connector never receives patient records. It carries connector credentials, system inventory, findings and containment actions.
@@ -165,7 +180,7 @@ The production build passes TypeScript and bundles successfully. The main end-to
 - **Offline:** install the service worker, switch the browser offline, reload, and open the console.
 - **Air-gap transfer:** decode the animated QR frames back out of the canvas, verify every CRC, reassemble the ciphertext, decrypt it with the transfer code, gunzip it and compare all three patient records.
 
-The clinic connector has its own test suite (`npm run test:clinic`): the vault round-trip and tamper detection, the arm gate, the full playbook, the kill switch, the life-safety skips, and the HTTP flow. It uses only Node's built-in test runner.
+The clinic connector has its own test suite (`npm run test:clinic`): the vault round-trip and tamper detection, passcode hashing and rate limiting, session expiry, unauthenticated rejection, Host and Origin checks, CSP headers, the arm gate, the full playbook, the kill switch, the life-safety skips, and the HTTP flow. It uses only Node's built-in test runner.
 
 Two UI helper scripts are included for the browser QA (`scripts/verify.mjs` and `scripts/verify-transfer.mjs`). They require Playwright and a Chromium binary, which are intentionally not application dependencies:
 
@@ -236,8 +251,8 @@ A static QR code cannot carry a patient log. The relay compresses the records wi
 - A maintained state-by-state deadline library with attorney-general portal links and filing evidence.
 - Encrypted local mesh sync for multiple clinic devices, without introducing a cloud dependency.
 - Live provider adapters for Microsoft Graph, Google Admin SDK, CrowdStrike, Veeam and the chosen EHR, with vendor app review and credential onboarding.
-- Signed, append-only audit records and an authenticated connector session for hosted deployments.
-- Accessibility audit, Spanish localization and a facilitator mode for tabletop drills.
+- Signed, append-only audit records and SSO or hardware-key sign-in for hosted multi-user deployments.
+- Accessibility audit and a facilitator mode for tabletop drills.
 
 ---
 

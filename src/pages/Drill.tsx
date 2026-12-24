@@ -16,7 +16,7 @@ import {
 import type { RouteName } from '../lib/types';
 import { useStore } from '../lib/store';
 import { DRILL } from '../lib/data';
-import { printHtmlDocument } from '../lib/print';
+import { htmlEscape, printHtmlDocument } from '../lib/print';
 import { Button, PageHead, Pill } from '../components/ui';
 
 type Answer = { index: number; selected: number; correct: boolean };
@@ -90,7 +90,7 @@ export function Drill({ navigate }: { navigate: (route: RouteName) => void }) {
       }).join('');
       printHtmlDocument(
         'Ransomware drill record',
-        `<h1>${app.entity.name} — no-EHR drill record</h1>
+        `<h1>${htmlEscape(app.entity.name)} — no-EHR drill record</h1>
         <p class="sub">${new Date().toLocaleDateString('en-US', { dateStyle: 'long' })} · score ${finalScore}/${DRILL.length} · grade ${grade.label}</p>
         <div class="banner">${grade.copy}</div>
         <table><tr><th style="width:5%">#</th><th>Decision</th><th style="width:12%">Result</th><th style="width:32%">Teaching point</th></tr>${rows}</table>

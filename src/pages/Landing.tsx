@@ -350,7 +350,8 @@ export function Landing({ navigate }: { navigate: (route: RouteName) => void }) 
               <p>
                 A downtime intake log, medication administration record and vitals flow sheet that
                 print and work with no power beyond the laptop. Every entry is timed and exportable
-                for reconciliation into the EHR, with optional passphrase encryption at rest.
+                for reconciliation into the EHR. Records stay in memory only unless you encrypt them
+                with a passphrase.
               </p>
               <div className="step-tag">Offline clinical record</div>
             </article>
@@ -611,14 +612,14 @@ export function Landing({ navigate }: { navigate: (route: RouteName) => void }) 
                 },
                 {
                   n: '02',
-                  h: 'Encryption at rest, off by default',
-                  p: 'The downtime log can be sealed with AES-256-GCM using a passphrase stretched with PBKDF2-SHA-256 (210,000 iterations). The key lives only in memory and is destroyed on auto-lock.',
+                  h: 'No plaintext patient records at rest',
+                  p: 'The downtime log stays in memory only until you seal it with AES-256-GCM using a passphrase stretched with PBKDF2-SHA-256 (210,000 iterations). The key lives only in memory and is destroyed on auto-lock.',
                   code: 'Web Crypto',
                 },
                 {
                   n: '03',
                   h: 'Resilient local state',
-                  p: 'Incident state is written to localStorage behind a debounced queue; patient data can be sealed in its own encrypted envelope. Survives reloads mid-incident without a server dependency.',
+                  p: 'Incident state is written to localStorage behind a debounced queue. Patient records are never written in plaintext; an encrypted envelope holds them only after you set a passphrase. Survives reloads mid-incident without a server dependency.',
                   code: 'localStorage only',
                 },
                 {
