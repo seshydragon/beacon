@@ -20,6 +20,7 @@ import {
 import type { RouteName } from '../lib/types';
 import { Brand } from '../components/Brand';
 import { Button, Pill, useNow } from '../components/ui';
+import { LangToggle } from '../components/LangToggle';
 import { clockFromMs } from '../lib/utils';
 
 function MockConsole() {
@@ -142,6 +143,7 @@ export function Landing({ navigate }: { navigate: (route: RouteName) => void }) 
             <a href="#sources">Sources</a>
           </nav>
           <div className="row" style={{ gap: 8 }}>
+            <LangToggle />
             <Button
               variant="ghost"
               size="sm"

@@ -21,6 +21,7 @@ import { useStore } from '../lib/store';
 import { clockFromMs, elapsedMs, formatDate } from '../lib/utils';
 import { deviceStats, notificationSnapshot } from '../lib/derive';
 import { missingRoleKeys } from '../lib/people';
+import { LangToggle } from './LangToggle';
 
 const NAV: Array<{
   route: RouteName;
@@ -174,6 +175,7 @@ export function Shell({
             </div>
           </div>
           <div className="topbar-right">
+            <LangToggle />
             <span className={online ? 'offline-chip hide-mobile' : 'offline-chip offline hide-mobile'}>
               {online ? <Wifi size={11} /> : <WifiOff size={11} />}
               <span className="led" />

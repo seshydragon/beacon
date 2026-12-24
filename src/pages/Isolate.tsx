@@ -510,7 +510,7 @@ export function Isolate({ navigate }: { navigate: (route: RouteName) => void }) 
           <div className="banner warn" style={{ marginTop: 14 }}>
             <TriangleAlert size={15} />
             <div>
-              <strong>{stats.criticalOpen} critical device{stats.criticalOpen === 1 ? '' : 's'} still open.</strong>{' '}
+              <strong>{`${stats.criticalOpen} critical device${stats.criticalOpen === 1 ? '' : 's'} still open.`}</strong>{' '}
               Recording containment now means the evidence log will show that gap.
             </div>
           </div>

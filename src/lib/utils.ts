@@ -1,3 +1,9 @@
+import { getLang } from './i18n';
+
+function dateLocale(): string {
+  return getLang() === 'es' ? 'es-US' : 'en-US';
+}
+
 export function uid(prefix = 'id'): string {
   const random =
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -25,14 +31,14 @@ export function formatDate(iso: string | Date | null | undefined): string {
   if (!iso) return '—';
   const d = iso instanceof Date ? iso : new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export function formatDateLong(iso: string | Date | null | undefined): string {
   if (!iso) return '—';
   const d = typeof iso === 'string' ? new Date(iso) : iso;
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 export function formatDateTime(iso: string | null | undefined): string {

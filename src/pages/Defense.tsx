@@ -484,8 +484,7 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
               <span>Hostile actions blocked</span>
               <strong>{(defense?.stats.blocked || 0).toLocaleString()}</strong>
               <small>
-                {defense?.stats.wavesRepelled || 0} assault
-                {defense?.stats.wavesRepelled === 1 ? '' : 's'} repelled
+                {`${defense?.stats.wavesRepelled || 0} assault${defense?.stats.wavesRepelled === 1 ? '' : 's'} repelled`}
               </small>
             </div>
             <div>
@@ -549,8 +548,7 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
                       {RING_LABEL[ring.state]}
                     </Pill>
                     <span className="def-ring-count">
-                      {ring.blocked} blocked
-                      {ring.lastAt ? ` · ${formatTime(ring.lastAt)}` : ''}
+                      {`${ring.blocked} blocked${ring.lastAt ? ` · ${formatTime(ring.lastAt)}` : ''}`}
                     </span>
                   </div>
                 </div>

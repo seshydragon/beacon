@@ -1,4 +1,5 @@
 import { formatDateLong } from './utils';
+import { translateHtml } from './i18n';
 
 const PRINT_CSS = `
   @page { size: Letter; margin: 14mm 15mm 16mm; }
@@ -49,6 +50,7 @@ function shell(title: string, body: string): string {
 }
 
 function printWithIframe(html: string): void {
+  const translated = translateHtml(html);
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
@@ -64,7 +66,7 @@ function printWithIframe(html: string): void {
     throw new Error('Printing is unavailable in this browser.');
   }
   win.document.open();
-  win.document.write(html);
+  win.document.write(translated);
   win.document.close();
   window.setTimeout(() => {
     try {

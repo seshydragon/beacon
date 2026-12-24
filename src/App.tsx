@@ -12,8 +12,11 @@ import { Readiness } from './pages/Readiness';
 import { Drill } from './pages/Drill';
 import { Shell } from './components/Shell';
 import { Toaster } from './components/ui';
+import { useLang } from './lib/i18n';
 
 export default function App() {
+  // Subscribe so dates and locale-aware helpers re-render when the language changes.
+  useLang();
   const { route, navigate } = useRouter();
 
   if (route === 'landing') {

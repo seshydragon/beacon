@@ -55,6 +55,7 @@ const SYSTEM_LABELS: Record<string, string> = {
   backup: 'Backup',
   ehr: 'EHR',
   gateway: 'Gateway',
+  network: 'Network',
   clinic: 'Clinic link',
 };
 
@@ -683,8 +684,7 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
                     <div className="sys-subhead">
                       <span>Actions</span>
                       <span>
-                        {incident.actions.length} taken ·{' '}
-                        {incident.actions.filter((action) => action.safety).length} safety hold
+                        {`${incident.actions.length} taken · ${incident.actions.filter((action) => action.safety).length} safety ${incident.actions.filter((action) => action.safety).length === 1 ? 'hold' : 'holds'}`}
                       </span>
                     </div>
                     {incident.actions.length === 0 && (

@@ -269,7 +269,7 @@ export function Notify({ navigate }: { navigate: (route: RouteName) => void }) {
         <div className="banner danger" style={{ marginBottom: 16 }}>
           <ShieldAlert size={15} />
           <div>
-            <span className="banner-title">{overdue} obligation{overdue === 1 ? '' : 's'} overdue.</span>
+            <span className="banner-title">{`${overdue} obligation${overdue === 1 ? '' : 's'} overdue.`}</span>
             HIPAA requires notice without unreasonable delay. Contact counsel now and document why the
             deadline was missed.
           </div>
@@ -818,7 +818,7 @@ export function Notify({ navigate }: { navigate: (route: RouteName) => void }) {
             <div className="row-between" style={{ marginBottom: 12 }}>
               <div className="eyebrow">Obligation status</div>
               <Pill tone={overdue ? 'danger' : openCount ? 'warn' : 'safe'}>
-                {overdue ? 'Action needed' : openCount ? 'In progress' : 'Clear'}
+                {overdue ? 'Action needed' : openCount ? 'In progress' : 'All clear'}
               </Pill>
             </div>
             <div className="grid-2" style={{ gap: 10 }}>
