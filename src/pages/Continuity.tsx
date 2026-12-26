@@ -251,6 +251,8 @@ export function Continuity({ navigate }: { navigate: (route: RouteName) => void 
     return (
       <>
         <PageHead
+        icon={<ClipboardList size={24} strokeWidth={1.9} />}
+        tone="safe"
           kicker="03 · Continuity"
           title="The patient log is sealed."
           sub={`${phiCount} downtime record${phiCount === 1 ? '' : 's'} are encrypted on this device. Enter the passphrase to open the clinical record.`}
@@ -310,6 +312,8 @@ export function Continuity({ navigate }: { navigate: (route: RouteName) => void 
   return (
     <>
       <PageHead
+        icon={<ClipboardList size={24} strokeWidth={1.9} />}
+        tone="safe"
         kicker="03 · Continuity"
         title="The chart is paper now. Treat it like one."
         sub="Track every patient, dose and vital sign while the EHR is down. Print the paper kit before the printer dies, and reconcile every entry when the system returns."

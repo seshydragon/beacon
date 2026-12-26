@@ -1,23 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   Check,
+  ChevronDown,
   ClipboardList,
   FileText,
+  HardDriveDownload,
+  HeartPulse,
+  History,
+  ListChecks,
   Lock,
   Phone,
   PhoneCall,
   Printer,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Siren,
+  Snowflake,
+  Stethoscope,
   Timer,
   TriangleAlert,
+  Unplug,
   WifiOff,
   X,
 } from 'lucide-react';
 import type { ClinicContact, RouteName, Severity } from '../lib/types';
 import { useStore } from '../lib/store';
+import { useIncidentMode } from '../lib/incidentMode';
 import { FIRST_TEN, SYMPTOMS } from '../lib/data';
 import {
   deviceStats,
@@ -65,6 +76,19 @@ function webLabel(value: string): string {
   return value.replace(/^https?:\/\//, '').replace(/\/$/, '');
 }
 
+type StepIcon = React.ComponentType<{ size?: number; strokeWidth?: number }>;
+
+const STEP_ICONS: Record<string, StepIcon> = {
+  freeze: Snowflake,
+  'cut-cord': Unplug,
+  backups: HardDriveDownload,
+  page: PhoneCall,
+  network: WifiOff,
+  paper: ClipboardList,
+  report: ShieldAlert,
+  evidence: FileText,
+};
+
 export function Command({ navigate }: { navigate: (route: RouteName) => void }) {
   const {
     app,
@@ -77,8 +101,10 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
     newIncident,
     pushToast,
   } = useStore();
+  const { startRequested, consumeStart } = useIncidentMode();
   const now = useNow(1000);
   const [declareOpen, setDeclareOpen] = useState(false);
+  const [triageOpen, setTriageOpen] = useState(false);
   const [containOpen, setContainOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [newOpen, setNewOpen] = useState(false);
@@ -86,6 +112,13 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
   const [detectedAt, setDetectedAt] = useState(() => localInputValue());
   const [location, setLocation] = useState('Main clinic');
   const [mode, setMode] = useState<'live' | 'drill'>('live');
+
+  useEffect(() => {
+    if (startRequested) {
+      setDeclareOpen(true);
+      consumeStart();
+    }
+  }, [startRequested, consumeStart]);
 
   const incident = app.incident;
   const live = ['active', 'contained', 'recovering'].includes(incident.status);
@@ -151,6 +184,8 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+          icon={<Siren size={24} strokeWidth={1.9} />}
+          tone="danger"
           kicker="Incident command"
           title={
             <>
@@ -161,75 +196,105 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
           }
           sub="If a machine is showing a ransom note or files have stopped opening, declare now and ask questions later. Beacon will not send anything anywhere."
           actions={
-            <>
-              <Button variant="ghost" icon={ShieldCheck} onClick={() => navigate('readiness')}>
-                Readiness
-              </Button>
-              <Button variant="primary" icon={Siren} onClick={() => setDeclareOpen(true)}>
-                Declare incident
-              </Button>
-            </>
+            <Button variant="ghost" icon={ShieldCheck} onClick={() => navigate('readiness')}>
+              Readiness
+            </Button>
           }
         />
 
         <div className="split">
           <div className="stack-lg">
-            <section className="card pad-lg">
-              <SectionTitle
-                kicker="Live triage"
-                title="What are you seeing right now?"
-                sub="Select every symptom. Beacon treats encryption and ransom notes as a critical incident until proven otherwise."
-              />
-              <div className="grid-2" style={{ gap: '10px 20px', marginTop: 18 }}>
-                {SYMPTOMS.map((symptom) => (
-                  <CheckRow
-                    key={symptom.id}
-                    checked={symptoms.includes(symptom.id)}
-                    onChange={() => toggleSymptom(symptom.id)}
-                    title={symptom.label}
-                  />
-                ))}
+            <section className="card pad-lg first-moves">
+              <div className="fm-head">
+                <div>
+                  <div className="eyebrow fm-kicker">Start here</div>
+                  <h2 className="fm-heading">The first three moves</h2>
+                  <p className="small muted fm-sub">
+                    These are safe to do while you are still deciding whether this is real.
+                  </p>
+                </div>
+                <Button variant="primary" icon={Siren} onClick={() => setDeclareOpen(true)}>
+                  Start Incident
+                </Button>
               </div>
-              {symptoms.length > 0 && (
-                <div className="banner danger" style={{ marginTop: 18, alignItems: 'center' }}>
-                  <TriangleAlert size={16} />
-                  <div className="grow">
-                    <span className="banner-title">
-                      Assessed severity: {severityLabel(severity).label}
-                    </span>
-                    {symptoms.includes('ransom-note') || symptoms.includes('encrypted-files')
-                      ? 'Encryption is present. Presume ransomware, protect backups and disconnect the affected machine — do not reboot it.'
-                      : 'Do not wait for confirmation. If the EHR or a server is affected, declare and work the first ten minutes.'}
+              <div className="first-moves-list">
+                {FIRST_TEN.slice(0, 3).map((step, index) => {
+                  const MoveIcon = [Snowflake, Unplug, HardDriveDownload][index] || Siren;
+                  return (
+                    <div key={step.id} className={`first-move tone-${index}`}>
+                      <span className="fm-icon" aria-hidden="true">
+                        <MoveIcon size={22} strokeWidth={1.9} />
+                        <span className="fm-num">{index + 1}</span>
+                      </span>
+                      <div className="grow">
+                        <div className="fm-title">{step.title}</div>
+                        <p className="fm-detail">{step.detail}</p>
+                        <span className="fi-role">{step.role}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="card symptom-panel">
+              <button
+                type="button"
+                className="symptom-toggle"
+                aria-expanded={triageOpen}
+                onClick={() => setTriageOpen((open) => !open)}
+              >
+                <span className="icon-tile tone-neutral" aria-hidden="true">
+                  <Stethoscope size={19} strokeWidth={1.9} />
+                </span>
+                <span className="grow">
+                  <span className="eyebrow symptom-kicker">Not sure yet?</span>
+                  <span className="symptom-title">Check the symptom list</span>
+                  <span className="symptom-sub">
+                    Optional: tick what you see to get a severity reading. You can also start an incident right away.
+                  </span>
+                </span>
+                <ChevronDown size={20} className={triageOpen ? 'chev open' : 'chev'} aria-hidden="true" />
+              </button>
+              {triageOpen && (
+                <div className="symptom-body">
+                  <div className="grid-2" style={{ gap: '10px 20px' }}>
+                    {SYMPTOMS.map((symptom) => (
+                      <CheckRow
+                        key={symptom.id}
+                        checked={symptoms.includes(symptom.id)}
+                        onChange={() => toggleSymptom(symptom.id)}
+                        title={symptom.label}
+                      />
+                    ))}
                   </div>
-                  <Button variant="primary" size="sm" icon={Siren} onClick={() => setDeclareOpen(true)}>
-                    Declare
-                  </Button>
+                  {symptoms.length > 0 && (
+                    <div className="banner danger" style={{ marginTop: 18, alignItems: 'center' }}>
+                      <TriangleAlert size={16} />
+                      <div className="grow">
+                        <span className="banner-title">
+                          Assessed severity: {severityLabel(severity).label}
+                        </span>
+                        {symptoms.includes('ransom-note') || symptoms.includes('encrypted-files')
+                          ? 'Encryption is present. Presume ransomware, protect backups and disconnect the affected machine — do not reboot it.'
+                          : 'Do not wait for confirmation. If the EHR or a server is affected, declare and work the first ten minutes.'}
+                      </div>
+                      <Button variant="primary" size="sm" icon={Siren} onClick={() => setDeclareOpen(true)}>
+                        Declare
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </section>
 
             <section className="card pad">
               <SectionTitle
-                kicker="Before any form"
-                title="The first three moves"
-                sub="These are safe to do while you are still deciding whether this is real."
+                icon={<PhoneCall size={19} strokeWidth={1.9} />}
+                tone="neutral"
+                kicker="Emergency lines"
+                title="Call a human, not a portal"
               />
-              <div className="stack" style={{ gap: 0 }}>
-                {FIRST_TEN.slice(0, 3).map((step) => (
-                  <div key={step.id} className="first-item">
-                    <span className="first-time">{step.minute}</span>
-                    <div>
-                      <div className="fi-title">{step.title}</div>
-                      <div className="fi-detail">{step.detail}</div>
-                    </div>
-                    <span className="fi-role">{step.role}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="card pad">
-              <SectionTitle kicker="Emergency lines" title="Call a human, not a portal" />
               <ContactList contacts={reachableContacts} />
               <Button
                 variant="ghost"
@@ -246,7 +311,12 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
           <aside className="stack-lg sticky-side">
             <section className="card pad">
               <div className="row-between" style={{ marginBottom: 14 }}>
-                <div className="eyebrow">Readiness baseline</div>
+                <div className="row" style={{ gap: 10 }}>
+                  <span className="icon-tile tone-signal" aria-hidden="true">
+                    <ShieldCheck size={19} strokeWidth={1.9} />
+                  </span>
+                  <div className="eyebrow">Readiness baseline</div>
+                </div>
                 <Pill tone={grade.tone}>{grade.label}</Pill>
               </div>
               <div className="readiness-score">
@@ -273,7 +343,12 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
             </section>
 
             <section className="card pad">
-              <div className="eyebrow">Practice</div>
+              <div className="row" style={{ gap: 10 }}>
+                <span className="icon-tile tone-neutral" aria-hidden="true">
+                  <Timer size={19} strokeWidth={1.9} />
+                </span>
+                <div className="eyebrow">Practice</div>
+              </div>
               <h3 style={{ fontSize: 17, marginTop: 8 }}>Run the no-EHR drill</h3>
               <p className="small muted" style={{ marginTop: 5, lineHeight: 1.55 }}>
                 Eight decisions, three minutes, zero patient data. Find the gaps before a real
@@ -318,6 +393,8 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+          icon={<ShieldCheck size={24} strokeWidth={1.9} />}
+          tone="safe"
           kicker="Incident command"
           title="Incident closed."
           sub="The operational record stays on this device. Keep it for six years, reconcile the paper charts, and use the post-incident review to close the gap that let this in."
@@ -426,6 +503,8 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
   return (
     <>
       <PageHead
+        icon={<Siren size={24} strokeWidth={1.9} />}
+        tone={incident.mode === 'drill' ? 'sky' : 'danger'}
         kicker={incident.mode === 'drill' ? 'Drill · incident command' : 'Incident command'}
         title={
           <>
@@ -592,15 +671,20 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
         <div className="stack-lg">
           <section className="card">
             <div className="card-head">
-              <div>
-                <div className="eyebrow">Run the sequence</div>
-                <h2 className="card-title" style={{ fontSize: 18, marginTop: 5 }}>
-                  The first ten minutes
-                </h2>
-                <p className="card-sub">
-                  Order matters: protect the evidence, protect the backups, then cut connectivity —
-                  without taking life-safety devices with it.
-                </p>
+              <div className="card-head-copy">
+                <span className="icon-tile tone-signal" aria-hidden="true">
+                  <ListChecks size={19} strokeWidth={1.9} />
+                </span>
+                <div>
+                  <div className="eyebrow">Run the sequence</div>
+                  <h2 className="card-title" style={{ fontSize: 18, marginTop: 5 }}>
+                    The first ten minutes
+                  </h2>
+                  <p className="card-sub">
+                    Order matters: protect the evidence, protect the backups, then cut connectivity —
+                    without taking life-safety devices with it.
+                  </p>
+                </div>
               </div>
               <Pill tone={firstDone === FIRST_TEN.length ? 'safe' : 'warn'}>
                 {firstDone}/{FIRST_TEN.length}
@@ -609,11 +693,19 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
             <div className="card-body first-list">
               {FIRST_TEN.map((step) => {
                 const done = Boolean(incident.first[step.id]);
+                const isNext = step.id === nextId;
+                const StepIcon = STEP_ICONS[step.id] || ListChecks;
                 return (
-                  <div className={done ? 'first-item done' : 'first-item'} key={step.id}>
-                    <span className="first-time">{done ? 'done' : step.minute}</span>
+                  <div
+                    className={done ? 'first-item done' : isNext ? 'first-item next' : 'first-item'}
+                    key={step.id}
+                  >
+                    <span className="first-step" aria-hidden="true">
+                      {done ? <Check size={16} strokeWidth={3} /> : <StepIcon size={17} strokeWidth={1.9} />}
+                    </span>
                     <div>
                       <div className="fi-title">
+                        <span className="first-time">{done ? 'done' : step.minute}</span>
                         {step.title}
                         <span className="fi-role">{step.role}</span>
                       </div>
@@ -637,16 +729,21 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
 
           <section className="card">
             <div className="card-head">
-              <div>
-                <div className="eyebrow">The response</div>
-                <h2 className="card-title" style={{ fontSize: 18, marginTop: 5 }}>
-                  Everything else
-                </h2>
+              <div className="card-head-copy">
+                <span className="icon-tile tone-signal" aria-hidden="true">
+                  <Activity size={19} strokeWidth={1.9} />
+                </span>
+                <div>
+                  <div className="eyebrow">The response</div>
+                  <h2 className="card-title" style={{ fontSize: 18, marginTop: 5 }}>
+                    Everything else
+                  </h2>
+                </div>
               </div>
             </div>
             <div className="card-body">
               <div className="module-grid">
-                <button className="module-tile" type="button" onClick={() => navigate('isolate')}>
+                <button className="module-tile tone-danger" type="button" onClick={() => navigate('isolate')}>
                   <div className="mt-top">
                     <WifiOff size={17} className="mt-icon" />
                     <span className="mt-meta">{devices.isolated}/{devices.relevant}</span>
@@ -661,7 +758,7 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
                       : 'No critical devices open'}
                   </span>
                 </button>
-                <button className="module-tile" type="button" onClick={() => navigate('continuity')}>
+                <button className="module-tile tone-safe" type="button" onClick={() => navigate('continuity')}>
                   <div className="mt-top">
                     <ClipboardList size={17} className="mt-icon" />
                     <span className="mt-meta">{phiCount} records</span>
@@ -672,7 +769,7 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
                   </span>
                   <span className="mt-meta">Intake · MAR · vitals · handoff</span>
                 </button>
-                <button className="module-tile" type="button" onClick={() => navigate('notify')}>
+                <button className="module-tile tone-warn" type="button" onClick={() => navigate('notify')}>
                   <div className="mt-top">
                     <FileText size={17} className="mt-icon" />
                     <span className="mt-meta">
@@ -685,7 +782,7 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
                     {notify.overdue ? 'A deadline is overdue' : 'Deadline engine + letter drafts'}
                   </span>
                 </button>
-                <button className="module-tile" type="button" onClick={() => navigate('recover')}>
+                <button className="module-tile tone-info" type="button" onClick={() => navigate('recover')}>
                   <div className="mt-top">
                     <RotateCcw size={17} className="mt-icon" />
                     <span className="mt-meta">
@@ -702,15 +799,20 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
 
           <section className="card">
             <div className="card-head">
-              <div>
-                <div className="eyebrow">Evidence</div>
-                <h2 className="card-title" style={{ fontSize: 18, marginTop: 5 }}>
-                  Incident timeline
-                </h2>
-                <p className="card-sub">
-                  Timestamped actions are part of the record. Do not reimage or wipe anything until
-                  forensics has what it needs.
-                </p>
+              <div className="card-head-copy">
+                <span className="icon-tile tone-signal" aria-hidden="true">
+                  <History size={19} strokeWidth={1.9} />
+                </span>
+                <div>
+                  <div className="eyebrow">Evidence</div>
+                  <h2 className="card-title" style={{ fontSize: 18, marginTop: 5 }}>
+                    Incident timeline
+                  </h2>
+                  <p className="card-sub">
+                    Timestamped actions are part of the record. Do not reimage or wipe anything until
+                    forensics has what it needs.
+                  </p>
+                </div>
               </div>
               <div className="row" style={{ gap: 6 }}>
                 <Pill tone="muted">{app.log.length} entries</Pill>
@@ -744,7 +846,12 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
           </section>
 
           <section className="card pad">
-            <SectionTitle kicker="Notes" title="What the next shift needs to know" />
+            <SectionTitle
+              icon={<FileText size={19} strokeWidth={1.9} />}
+              tone="neutral"
+              kicker="Notes"
+              title="What the next shift needs to know"
+            />
             <textarea
               className="textarea"
               value={incident.notes}
@@ -761,7 +868,12 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
         <aside className="stack-lg sticky-side">
           <section className="card pad">
             <div className="row-between" style={{ marginBottom: 12 }}>
-              <div className="eyebrow">Incident facts</div>
+              <div className="row" style={{ gap: 10 }}>
+                <span className="icon-tile tone-neutral" aria-hidden="true">
+                  <FileText size={19} strokeWidth={1.9} />
+                </span>
+                <div className="eyebrow">Incident facts</div>
+              </div>
               <Pill tone={incident.mode === 'drill' ? 'info' : 'danger'} dot>
                 {incident.mode === 'drill' ? 'Drill' : 'Live'}
               </Pill>
@@ -821,7 +933,12 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
           </section>
 
           <section className="card pad">
-            <SectionTitle kicker="Reach a human" title="Emergency lines" />
+            <SectionTitle
+              icon={<PhoneCall size={19} strokeWidth={1.9} />}
+              tone="neutral"
+              kicker="Reach a human"
+              title="Emergency lines"
+            />
             <ContactList contacts={reachableContacts} />
             <Button
               variant="ghost"
@@ -854,7 +971,12 @@ export function Command({ navigate }: { navigate: (route: RouteName) => void }) 
           </div>
 
           <section className="card pad">
-            <div className="eyebrow">Patient safety</div>
+            <div className="row" style={{ gap: 10 }}>
+              <span className="icon-tile tone-neutral" aria-hidden="true">
+                <HeartPulse size={19} strokeWidth={1.9} />
+              </span>
+              <div className="eyebrow">Patient safety</div>
+            </div>
             <ul className="mini-list" style={{ marginTop: 10 }}>
               <li className="mini-row">Keep one phone able to dial 911</li>
               <li className="mini-row">Never disconnect a pump from a patient</li>

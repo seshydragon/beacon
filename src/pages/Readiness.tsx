@@ -100,6 +100,8 @@ export function Readiness({ navigate }: { navigate: (route: RouteName) => void }
   return (
     <>
       <PageHead
+        icon={<ShieldCheck size={24} strokeWidth={1.9} />}
+        tone="signal"
         kicker="06 · Readiness"
         title="You cannot improvise the first hour."
         sub="Twenty-eight weighted controls across the things that actually decide a clinic’s outcome: offline backups, identity, segmentation, clinical downtime procedure and rehearsal."

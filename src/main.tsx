@@ -4,15 +4,19 @@ import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/jetbrains-mono';
 import '@fontsource/instrument-serif/400-italic.css';
 import './styles.css';
+import './styles-light.css';
 import App from './App';
 import { StoreProvider } from './lib/store';
 import { LanguageProvider } from './lib/i18n';
+import { IncidentModeProvider } from './lib/incidentMode';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LanguageProvider>
       <StoreProvider>
-        <App />
+        <IncidentModeProvider>
+          <App />
+        </IncidentModeProvider>
       </StoreProvider>
     </LanguageProvider>
   </StrictMode>,

@@ -81,6 +81,8 @@ export function People({ navigate }: { navigate: (route: RouteName) => void }) {
   return (
     <>
       <PageHead
+        icon={<PhoneCall size={24} strokeWidth={1.9} />}
+        tone="signal"
         kicker="People & call tree"
         title={
           <>

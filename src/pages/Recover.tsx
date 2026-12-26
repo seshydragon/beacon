@@ -207,6 +207,8 @@ export function Recover({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+        icon={<RotateCcw size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="05 · Recover"
           title="Recovery starts after containment."
           sub="This checklist protects the evidence, sequences the restore, and forces clinical sign-off before anyone declares the clinic open."
@@ -265,6 +267,8 @@ export function Recover({ navigate }: { navigate: (route: RouteName) => void }) 
   return (
     <>
       <PageHead
+        icon={<RotateCcw size={24} strokeWidth={1.9} />}
+        tone="signal"
         kicker="05 · Recover"
         title="Restore. Then prove it is safe."
         sub="A clean backup restored onto a compromised domain is a second incident. Work the six phases in order and get a clinician to sign off before you reopen."

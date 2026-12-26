@@ -60,6 +60,8 @@ export function Isolate({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+        icon={<WifiOff size={24} strokeWidth={1.9} />}
+        tone="danger"
           kicker="02 · Isolate"
           title="Nothing to contain yet."
           sub="Isolation is only available during an active incident. Declare one from Command and Beacon will walk you through the physical steps."
@@ -97,6 +99,8 @@ export function Isolate({ navigate }: { navigate: (route: RouteName) => void }) 
   return (
     <>
       <PageHead
+        icon={<WifiOff size={24} strokeWidth={1.9} />}
+        tone="danger"
         kicker="02 · Isolate"
         title="Pull the right cable. Leave the power on."
         sub="Work top to bottom. Backups first, then the machine you can see, then the network — without taking life-safety devices or your last phone line down with it."

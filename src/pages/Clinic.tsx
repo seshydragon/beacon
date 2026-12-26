@@ -267,6 +267,8 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
     return (
       <>
         <PageHead
+        icon={<Cable size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Clinic link"
           title="Checking connector access."
           sub="Beacon is checking whether this browser holds an admin session for the connector."
@@ -296,6 +298,8 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
     return (
       <>
         <PageHead
+        icon={<Cable size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Clinic link"
           title="Connecting to the clinic."
           sub="Beacon is checking the hosted connector and its encrypted credential vault."
@@ -312,6 +316,8 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
     return (
       <>
         <PageHead
+        icon={<Cable size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Clinic link"
           title="The connector is offline."
           sub="The clinic link is a separate backend process. The offline console, patient log and notices still work without it."
@@ -372,6 +378,8 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
   return (
     <>
       <PageHead
+        icon={<Cable size={24} strokeWidth={1.9} />}
+        tone="signal"
         kicker="Clinic link · demo tenant"
         title={
           <>

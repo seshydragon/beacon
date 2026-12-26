@@ -211,6 +211,7 @@ const RULES: Rule[] = [
   [/^(.+) · (\d+) min RPO$/, (_m, point, mins) => `${point} · ${mins} min de RPO`],
 
   /* ------------------------------ people --------------------------------- */
+  [/^Step (\d+) of (\d+) · (.+)$/, (_m, a, b, title) => `Paso ${a} de ${b} · ${tr(title)}`],
   [
     /^(\d+) critical roles? still unassigned$/,
     (_m, c) => count(c, 'rol crítico aún sin asignar', 'roles críticos aún sin asignar'),

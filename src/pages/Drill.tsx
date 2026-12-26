@@ -106,6 +106,8 @@ export function Drill({ navigate }: { navigate: (route: RouteName) => void }) {
     return (
       <div className="drill-shell">
         <PageHead
+        icon={<Play size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Training · no patient data"
           title="Eight decisions. Three minutes. No EHR."
           sub="A ransomware drill for the people who will actually be at the front desk, in the exam room and on the phone — not a policy quiz."
@@ -168,6 +170,8 @@ export function Drill({ navigate }: { navigate: (route: RouteName) => void }) {
     return (
       <div className="drill-shell">
         <PageHead
+        icon={<Play size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Drill complete"
           title="How did the team do?"
           sub="The number matters less than the conversation. Review every miss and name who owns the fix."

@@ -236,6 +236,8 @@ export function Notify({ navigate }: { navigate: (route: RouteName) => void }) {
   return (
     <>
       <PageHead
+        icon={<FileText size={24} strokeWidth={1.9} />}
+        tone="amber"
         kicker="04 · Notify"
         title="The 60-day clock is already running."
         sub="Discovery starts the federal clock — not the end of the forensic report. Enter what you know, see what is triggered, and draft every notice from the same facts."

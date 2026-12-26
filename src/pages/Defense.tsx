@@ -54,11 +54,11 @@ const RESULT_LABEL: Record<string, string> = {
 const RING_RADII = [176, 144, 112, 80, 48];
 
 const RING_COLORS: Record<string, string> = {
-  perimeter: '#4c9dff',
-  identity: '#a78bfa',
-  endpoint: '#ff6b7a',
-  vault: '#34d9b0',
-  clinical: '#f2b44c',
+  perimeter: 'var(--ring-perimeter, #4c9dff)',
+  identity: 'var(--ring-identity, #a78bfa)',
+  endpoint: 'var(--ring-endpoint, #ff6b7a)',
+  vault: 'var(--ring-vault, #34d9b0)',
+  clinical: 'var(--ring-clinical, #f2b44c)',
 };
 
 const RING_SHORT: Record<string, string> = {
@@ -277,6 +277,8 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+        icon={<Shield size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Active defense"
           title="Checking the shield."
           sub="Beacon is reading the clinic connector and the state of all five rings."
@@ -306,6 +308,8 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+        icon={<Shield size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Active defense"
           title="Checking the shield."
           sub="Beacon is reading the clinic connector and the state of all five rings."
@@ -322,6 +326,8 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+        icon={<Shield size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Active defense"
           title="The shield needs the connector."
           sub="The defense engine runs beside the clinic link, not in the browser. The offline console still works without it."
@@ -346,6 +352,8 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
     return (
       <>
         <PageHead
+        icon={<Shield size={24} strokeWidth={1.9} />}
+        tone="signal"
           kicker="Active defense · demo tenant"
           title={
             <>
@@ -408,6 +416,8 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
   return (
     <>
       <PageHead
+        icon={<Shield size={24} strokeWidth={1.9} />}
+        tone="signal"
         kicker="Active defense · demo tenant"
         title={title}
         sub={sub}

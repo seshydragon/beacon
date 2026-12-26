@@ -285,23 +285,38 @@ export function Modal({
 
 /* -------------------------------- page head -------------------------------- */
 
+type HeadTone = 'signal' | 'danger' | 'amber' | 'safe' | 'sky' | 'neutral';
+
 export function PageHead({
   kicker,
   title,
   sub,
   actions,
+  icon,
+  tone = 'signal',
 }: {
   kicker: string;
   title: ReactNode;
   sub?: ReactNode;
   actions?: ReactNode;
+  icon?: ReactNode;
+  tone?: HeadTone;
 }) {
   return (
     <header className="page-head">
       <div className="page-head-copy">
-        <div className="page-kicker">{kicker}</div>
-        <h1 className="page-title">{title}</h1>
-        {sub && <p className="page-sub">{sub}</p>}
+        <div className="page-head-row">
+          {icon && (
+            <span className={`page-head-icon tone-${tone}`} aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          <div className="page-head-text">
+            <div className="page-kicker">{kicker}</div>
+            <h1 className="page-title">{title}</h1>
+            {sub && <p className="page-sub">{sub}</p>}
+          </div>
+        </div>
       </div>
       {actions && <div className="page-actions">{actions}</div>}
     </header>
@@ -313,18 +328,29 @@ export function SectionTitle({
   title,
   sub,
   actions,
+  icon,
+  tone = 'neutral',
 }: {
   kicker?: string;
   title: ReactNode;
   sub?: ReactNode;
   actions?: ReactNode;
+  icon?: ReactNode;
+  tone?: HeadTone;
 }) {
   return (
-    <div className="row-between" style={{ marginBottom: 14, alignItems: 'flex-end' }}>
-      <div>
-        {kicker && <div className="eyebrow" style={{ marginBottom: 6 }}>{kicker}</div>}
-        <h2 style={{ fontSize: 17, letterSpacing: '-0.02em' }}>{title}</h2>
-        {sub && <p className="small muted" style={{ marginTop: 4, maxWidth: '68ch' }}>{sub}</p>}
+    <div className="row-between" style={{ marginBottom: 14, alignItems: icon ? 'flex-start' : 'flex-end' }}>
+      <div className={icon ? 'row' : undefined} style={icon ? { gap: 12, alignItems: 'flex-start' } : undefined}>
+        {icon && (
+          <span className={`icon-tile tone-${tone}`} aria-hidden="true">
+            {icon}
+          </span>
+        )}
+        <div>
+          {kicker && <div className="eyebrow" style={{ marginBottom: 6 }}>{kicker}</div>}
+          <h2 style={{ fontSize: 17, letterSpacing: '-0.02em' }}>{title}</h2>
+          {sub && <p className="small muted" style={{ marginTop: 4, maxWidth: '68ch' }}>{sub}</p>}
+        </div>
       </div>
       {actions}
     </div>

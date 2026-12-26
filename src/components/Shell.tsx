@@ -1,17 +1,18 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   Cable,
+  ChevronLeft,
   ClipboardList,
+  DoorOpen,
   FileText,
-  PhoneCall,
   Lock,
+  PhoneCall,
   RotateCcw,
   Shield,
   ShieldCheck,
   Siren,
-  WifiOff,
   Wifi,
-  ChevronLeft,
+  WifiOff,
   WifiOff as IsolateIcon,
 } from 'lucide-react';
 import type { RouteName } from '../lib/types';
@@ -22,23 +23,32 @@ import { clockFromMs, elapsedMs, formatDate } from '../lib/utils';
 import { deviceStats, notificationSnapshot } from '../lib/derive';
 import { missingRoleKeys } from '../lib/people';
 import { LangToggle } from './LangToggle';
+import { useIncidentMode } from '../lib/incidentMode';
+import { INCIDENT_FLOW, IncidentFlowBar } from './IncidentFlow';
+
+type NavGroup = 'respond' | 'prepare';
 
 const NAV: Array<{
   route: RouteName;
   label: string;
-  number: string;
   icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  group: NavGroup;
 }> = [
-  { route: 'command', label: 'Command', number: '01', icon: Siren },
-  { route: 'defense', label: 'Defense', number: '02', icon: Shield },
-  { route: 'people', label: 'People', number: '03', icon: PhoneCall },
-  { route: 'clinic', label: 'Clinic', number: '00', icon: Cable },
-  { route: 'isolate', label: 'Isolate', number: '04', icon: IsolateIcon },
-  { route: 'continuity', label: 'Continuity', number: '05', icon: ClipboardList },
-  { route: 'notify', label: 'Notify', number: '06', icon: FileText },
-  { route: 'recover', label: 'Recover', number: '07', icon: RotateCcw },
-  { route: 'readiness', label: 'Readiness', number: '08', icon: ShieldCheck },
+  { route: 'command', label: 'Command', icon: Siren, group: 'respond' },
+  { route: 'isolate', label: 'Isolate', icon: IsolateIcon, group: 'respond' },
+  { route: 'continuity', label: 'Continuity', icon: ClipboardList, group: 'respond' },
+  { route: 'notify', label: 'Notify', icon: FileText, group: 'respond' },
+  { route: 'recover', label: 'Recover', icon: RotateCcw, group: 'respond' },
+  { route: 'people', label: 'People', icon: PhoneCall, group: 'respond' },
+  { route: 'readiness', label: 'Readiness', icon: ShieldCheck, group: 'prepare' },
+  { route: 'defense', label: 'Defense', icon: Shield, group: 'prepare' },
+  { route: 'clinic', label: 'Clinic', icon: Cable, group: 'prepare' },
 ];
+
+const NAV_GROUP_LABELS: Record<NavGroup, string> = {
+  respond: 'Respond',
+  prepare: 'Prepare',
+};
 
 function useOnline() {
   const [online, setOnline] = useState(() =>
@@ -67,16 +77,19 @@ export function Shell({
   children: ReactNode;
 }) {
   const { app, phiProtected, phiLocked, lockPhi, pushToast } = useStore();
+  const mode = useIncidentMode();
   const now = useNow(1000);
   const online = useOnline();
   const incident = app.incident;
-  const live = ['active', 'contained', 'recovering'].includes(incident.status);
+  const live = mode.live;
   const start = incident.detectedAt || incident.declaredAt;
   const elapsed = clockFromMs(elapsedMs(start, now));
   const devices = deviceStats(incident);
   const notify = notificationSnapshot(app);
-  const current = NAV.find((item) => item.route === route);
-  const label = current?.label || (route === 'drill' ? 'Drill' : 'Console');
+  const flowStep = INCIDENT_FLOW.find((step) => step.route === route);
+  const navItem = NAV.find((item) => item.route === route);
+  const label = mode.active && flowStep ? flowStep.title : navItem?.label || (route === 'drill' ? 'Drill' : 'Console');
+  const flowIndex = INCIDENT_FLOW.findIndex((step) => step.route === route);
 
   const dotFor = (target: RouteName) => {
     if (target === 'command' && live) return <span className={incident.status === 'active' ? 'nav-dot danger' : 'nav-dot warn'} />;
@@ -92,7 +105,7 @@ export function Shell({
   };
 
   return (
-    <div className="shell">
+    <div className={mode.active ? 'shell incident-mode' : 'shell'}>
       <aside className="rail">
         <Brand onClick={() => navigate('landing')} />
 
@@ -126,27 +139,103 @@ export function Shell({
           )}
         </div>
 
-        <nav className="nav" aria-label="Console">
-          {NAV.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.route}
-                type="button"
-                className={route === item.route ? 'nav-link active' : 'nav-link'}
-                onClick={() => navigate(item.route)}
+        {mode.active ? (
+          <nav className="flow-nav" aria-label="Incident steps">
+            <div className="flow-nav-head">
+              <span className="flow-nav-kicker">Incident Mode</span>
+              <span className="flow-nav-count">
+                {flowIndex >= 0 ? `${flowIndex + 1}/${INCIDENT_FLOW.length}` : `–/${INCIDENT_FLOW.length}`}
+              </span>
+            </div>
+            {INCIDENT_FLOW.map((step, index) => {
+              const Icon = step.icon;
+              const current = route === step.route;
+              return (
+                <button
+                  key={step.route}
+                  type="button"
+                  className={current ? 'flow-nav-item active' : 'flow-nav-item'}
+                  onClick={() => navigate(step.route)}
+                  aria-current={current ? 'step' : undefined}
+                >
+                  <span className="flow-nav-num" aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <span className="flow-nav-icon" aria-hidden="true">
+                    <Icon size={16} strokeWidth={1.9} />
+                  </span>
+                  <span className="flow-nav-copy">
+                    <span className="flow-nav-title">{step.title}</span>
+                    <span className="flow-nav-hint">{step.hint}</span>
+                  </span>
+                  {dotFor(step.route)}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className={route === 'people' ? 'flow-nav-link active' : 'flow-nav-link'}
+              onClick={() => navigate('people')}
+            >
+              <PhoneCall size={15} strokeWidth={1.9} aria-hidden="true" />
+              <span>People &amp; call tree</span>
+              {dotFor('people')}
+            </button>
+            <Button variant="ghost" size="sm" block icon={DoorOpen} className="flow-exit" onClick={mode.exitToDashboard}>
+              Exit Incident Mode
+            </Button>
+            <p className="nav-note">
+              Readiness, Defense and Clinic are hidden until you leave Incident Mode.
+            </p>
+          </nav>
+        ) : (
+          <>
+            {mode.paused ? (
+              <Button variant="primary" block icon={Siren} className="rail-start" onClick={mode.resumeIncidentMode}>
+                Resume Incident Mode
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                block
+                icon={Siren}
+                className="rail-start"
+                onClick={() => {
+                  navigate('command');
+                  mode.requestStart();
+                }}
               >
-                <Icon size={16} strokeWidth={1.8} />
-                <span className="nav-label">{item.label}</span>
-                {dotFor(item.route) || <span className="nav-num">{item.number}</span>}
-              </button>
-            );
-          })}
-        </nav>
+                Start Incident
+              </Button>
+            )}
+            <nav className="nav" aria-label="Console">
+              {(['respond', 'prepare'] as NavGroup[]).map((group) => (
+                <div className="nav-group" key={group}>
+                  <div className="nav-group-label">{NAV_GROUP_LABELS[group]}</div>
+                  {NAV.filter((item) => item.group === group).map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.route}
+                        type="button"
+                        className={route === item.route ? 'nav-link active' : 'nav-link'}
+                        onClick={() => navigate(item.route)}
+                      >
+                        <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
+                        <span className="nav-label">{item.label}</span>
+                        {dotFor(item.route)}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </nav>
+          </>
+        )}
 
         <div className="rail-foot">
           <div className={online ? 'offline-chip' : 'offline-chip offline'}>
-            {online ? <WifiOff size={11} /> : <WifiOff size={11} />}
+            <WifiOff size={11} />
             <span className="led" />
             {online ? 'Patient data local · link optional' : 'Offline · core operational'}
           </div>
@@ -205,14 +294,59 @@ export function Shell({
                 T+ {elapsed}
               </span>
             )}
-            {!live && (
-              <Button size="sm" variant="secondary" icon={Siren} onClick={() => navigate('command')}>
-                Declare incident
+            {mode.active ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={DoorOpen}
+                onClick={mode.exitToDashboard}
+                title="Exit Incident Mode"
+                aria-label="Exit Incident Mode"
+              >
+                Exit
+              </Button>
+            ) : mode.paused ? (
+              <Button
+                size="sm"
+                variant="primary"
+                icon={Siren}
+                onClick={mode.resumeIncidentMode}
+                title="Resume Incident Mode"
+                aria-label="Resume Incident Mode"
+              >
+                Resume
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="primary"
+                icon={Siren}
+                onClick={() => {
+                  navigate('command');
+                  mode.requestStart();
+                }}
+              >
+                Start Incident
               </Button>
             )}
           </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          {mode.paused && (
+            <div className="banner warn mode-banner">
+              <Siren size={16} />
+              <div className="grow">
+                <span className="banner-title">Incident Mode is paused.</span>
+                An incident is still open. Resume the step-by-step flow or keep working from the full dashboard.
+              </div>
+              <Button size="sm" variant="primary" icon={Siren} onClick={mode.resumeIncidentMode}>
+                Resume Incident Mode
+              </Button>
+            </div>
+          )}
+          <IncidentFlowBar route={route} navigate={navigate} />
+          {children}
+        </main>
       </div>
     </div>
   );
