@@ -284,6 +284,8 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
   if (auth === 'locked') {
     return (
       <ConnectorLogin
+        icon={<Cable size={24} strokeWidth={1.9} />}
+        tone="signal"
         kicker="Clinic link"
         title="Connector locked."
         sub="The connector needs the admin passcode before it will show clinic systems or accept containment actions."

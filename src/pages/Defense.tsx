@@ -294,6 +294,8 @@ export function Defense({ navigate }: { navigate: (route: RouteName) => void }) 
   if (auth === 'locked') {
     return (
       <ConnectorLogin
+        icon={<Shield size={24} strokeWidth={1.9} />}
+        tone="signal"
         kicker="Active defense"
         title="Connect to the shield."
         sub="The defense engine sits behind the same admin passcode as the clinic connector."

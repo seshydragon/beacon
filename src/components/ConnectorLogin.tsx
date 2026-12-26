@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Lock, TriangleAlert, Unlock } from 'lucide-react';
 import { Button, Field, PageHead } from './ui';
 
@@ -9,6 +9,8 @@ export function ConnectorLogin({
   error,
   pending,
   onSubmit,
+  icon,
+  tone = 'signal',
 }: {
   kicker: string;
   title: string;
@@ -16,6 +18,8 @@ export function ConnectorLogin({
   error: string | null;
   pending: boolean;
   onSubmit: (passcode: string) => Promise<void>;
+  icon?: ReactNode;
+  tone?: 'signal' | 'danger' | 'amber' | 'safe' | 'sky' | 'neutral';
 }) {
   const [passcode, setPasscode] = useState('');
 
@@ -31,7 +35,7 @@ export function ConnectorLogin({
 
   return (
     <>
-      <PageHead kicker={kicker} title={title} sub={sub} />
+      <PageHead kicker={kicker} title={title} sub={sub} icon={icon} tone={tone} />
       <form className="card pad-lg" onSubmit={(event) => void submit(event)} style={{ maxWidth: 560 }}>
         <div className="eyebrow" style={{ marginBottom: 10 }}>
           <Lock size={11} /> Admin access
