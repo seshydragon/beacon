@@ -1250,7 +1250,7 @@ function PatientFormModal({
             placeholder="Dr. Okafor"
           />
         </Field>
-        <Field label="Room / bay">
+        <Field label="Room / bay" className="span-2">
           <input
             className="input"
             value={draft.room || ''}

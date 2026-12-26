@@ -390,11 +390,13 @@ interface TextRecord {
 const trackedText = new WeakMap<Text, TextRecord>();
 const trackedAttrs = new WeakMap<Element, Map<string, TextRecord>>();
 
-function skipDom(element: Element | null): boolean {
+function skipDom(element: Element | null, allowTextareaSelf = false): boolean {
   let current: Element | null = element;
   while (current) {
     const tag = current.tagName;
-    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA') return true;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT') return true;
+    // A textarea's text is the user's draft, never UI copy. Its placeholder still is.
+    if (tag === 'TEXTAREA' && !(allowTextareaSelf && current === element)) return true;
     if (current.hasAttribute('data-no-i18n') || current.getAttribute('translate') === 'no') return true;
     if ((current as HTMLElement).isContentEditable) return true;
     current = current.parentElement;
@@ -423,7 +425,7 @@ function translateTextNode(node: Text): void {
 }
 
 function translateAttr(element: Element, attr: string): void {
-  if (skipDom(element) || !element.hasAttribute(attr)) return;
+  if (skipDom(element, true) || !element.hasAttribute(attr)) return;
   const raw = element.getAttribute(attr) ?? '';
   if (!raw.trim()) return;
 
@@ -447,7 +449,7 @@ function translateAttr(element: Element, attr: string): void {
 }
 
 function translateElementAttrs(element: Element): void {
-  if (skipDom(element)) return;
+  if (skipDom(element, true)) return;
   for (const attr of ATTRS) translateAttr(element, attr);
 }
 
@@ -458,9 +460,9 @@ function processTree(root: Node): void {
   }
   if (root.nodeType !== Node.ELEMENT_NODE) return;
   const element = root as Element;
+  translateElementAttrs(element);
   if (skipDom(element)) return;
 
-  translateElementAttrs(element);
   for (const child of Array.from(element.querySelectorAll('*'))) translateElementAttrs(child);
 
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
