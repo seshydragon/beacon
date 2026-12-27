@@ -1170,7 +1170,7 @@ function DeclareModal({
             Cancel
           </Button>
           <Button variant="primary" icon={Siren} onClick={onSubmit} disabled={!symptoms.length}>
-            Declare {mode === 'drill' ? 'drill' : 'incident'}
+            {mode === 'drill' ? 'Declare drill' : 'Declare incident'}
           </Button>
         </>
       }

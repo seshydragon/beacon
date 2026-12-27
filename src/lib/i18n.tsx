@@ -131,6 +131,24 @@ const RULES: Rule[] = [
   [/^Downtime chart — (.+)$/, (_m, name) => `Expediente de contingencia — ${name}`],
   [/^(\d+) yrs$/, (_m, age) => `${age} años`],
   [/^· witness (.+)$/, (_m, who) => `· testigo ${who}`],
+  [/^(.+) · generated (.+)$/, (_m, name, date) => `${tr(name)} · generado ${date}`],
+  [
+    /^Downtime clock: (.+) · incident lead \/ charge: (.+)$/,
+    (_m, clock, rest) => `Reloj de contingencia: ${tr(clock)} · responsable del incidente / a cargo: ${rest}`,
+  ],
+  [
+    /^Patients: (\d+) \((\d+) waiting, (\d+) in treatment, (\d+) transferred, (\d+) discharged\)$/,
+    (_m, n, a, b, c, d) =>
+      `Pacientes: ${n} (${a} en espera, ${b} en tratamiento, ${c} transferidos, ${d} de alta)`,
+  ],
+  [/^Room (.+)$/, (_m, room) => `Sala ${room}`],
+  [/^arrived (.+)$/, (_m, time) => `llegada ${time}`],
+  [/^Meds \((\d+)\): (.+)$/, (_m, n, rest) => `Medicamentos (${n}): ${tr(rest)}`],
+  [
+    /^Last vitals: (\d{1,2}:\d{2}) BP (\S+) HR (\S+) RR (\S+) T (\S+) SpO2 (\S+)$/,
+    (_m, time, bp, hr, rr, temp, spo2) =>
+      `Últimos signos vitales: ${time} PA ${bp} FC ${hr} FR ${rr} T ${temp} SpO₂ ${spo2}`,
+  ],
 
   /* ------------------------------ clinic & defense ----------------------- */
   [/^(\d+) automatic actions?$/, (_m, c) => count(c, 'acción automática', 'acciones automáticas')],

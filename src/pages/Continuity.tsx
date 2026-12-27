@@ -1549,7 +1549,7 @@ function ProtectModal({
         <div>
           <span className="banner-title">There is no recovery.</span>
           Beacon stores no hint and no reset key. If you lose this passphrase,{' '}
-          {`${count} record${count === 1 ? '' : 's'} cannot be decrypted.`} Print the chart if you need a fallback.
+          {`${count} record${count === 1 ? '' : 's'} cannot be decrypted. Print the chart if you need a fallback.`}
         </div>
       </div>
     </Modal>

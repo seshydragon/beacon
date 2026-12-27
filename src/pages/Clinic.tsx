@@ -1053,6 +1053,7 @@ export function Clinic({ navigate }: { navigate: (route: RouteName) => void }) {
             onChange={(event) => setDisconnectText(event.target.value.toUpperCase())}
             placeholder="DISCONNECT"
             autoComplete="off"
+            translate="no"
           />
         </Field>
       </Modal>

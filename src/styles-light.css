@@ -882,7 +882,7 @@ body {
 .disclaimer { color: var(--dim); }
 .state-btn { border-radius: 8px; background: #ffffff; border-color: var(--line-2); color: var(--ink-2); }
 .state-btn:hover { border-color: var(--control-line); color: var(--ink); }
-.state-btn.on { background: var(--danger-tint); color: var(--danger); border-color: var(--danger-border); }
+.state-btn.on { background: var(--signal-tint); color: var(--signal-deep); border-color: var(--signal-border); }
 
 /* drill */
 .drill-card { border-radius: 14px; background: #ffffff; border-color: var(--line); }
